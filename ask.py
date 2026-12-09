@@ -1,17 +1,13 @@
+import os
+os.environ["HF_HUB_OFFLINE"] = "1"   # model is already downloaded, skip online checks
+
 import re
 import sys
-from dotenv import load_dotenv
-import litellm
-from litellm import completion
 from qdrant_client import QdrantClient
 from rank_bm25 import BM25Okapi
 from sentence_transformers import SentenceTransformer
-import os
-os.environ["LITELLM_LOCAL_MODEL_COST_MAP"] = "True"  # use LiteLLM's built-in price list, no download
-os.environ["HF_HUB_OFFLINE"] = "1"                   # model is already downloaded, skip online checks
-load_dotenv()
-litellm.drop_params = True
-LLM_MODEL = "gemini/gemini-3.5-flash-lite"
+from llm import chat
+
 COLLECTION = "project_x"
 
 embedder = SentenceTransformer("BAAI/bge-small-en-v1.5")
@@ -75,11 +71,8 @@ def ask(question):
     evidence = "\n\n".join(
         f"[{i}] ({c['source']} | {c['title']} | {c['date']})\n{c['text']}"
         for i, (score, c) in enumerate(hits, 1))
-    response = completion(model=LLM_MODEL, messages=[
-        {"role": "system", "content": SYSTEM},
-        {"role": "user", "content": f"Evidence:\n{evidence}\n\nQuestion: {question}"},
-    ])
-    print(f"\nQ: {question}\n{response.choices[0].message.content}\nSources:")
+    answer = chat(SYSTEM, f"Evidence:\n{evidence}\n\nQuestion: {question}")
+    print(f"\nQ: {question}\n{answer}\nSources:")
     for i, (score, c) in enumerate(hits, 1):
         print(f"  [{i}] rrf={score:.4f}  {c['source']} | {c['title']} (chunk {c['chunk']})")
 
