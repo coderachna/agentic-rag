@@ -60,27 +60,48 @@ def retrieve(question, top_n=4):
     return rrf([dense, keyword])[:top_n]
 
 
-SYSTEM = """Answer using ONLY the numbered evidence.
+ANSWER_PROMPT = """Answer using ONLY the numbered evidence.
 End every sentence with its citation, like [1] or [2].
+Only cite a source for a sentence if that source itself states the fact.
 If the evidence does not contain the answer, say "Not found in the sources."
-If sources disagree, prefer the newer one and mention the disagreement."""
+Each source shows its date (last updated). If sources disagree about the same thing,
+do not merge them: report what each source says, with its date, and say which is newer."""
+
+VERIFY_PROMPT = """You are a strict fact checker. You get numbered evidence and a draft answer.
+Check every sentence of the draft:
+1. For each citation [n], does source [n] itself state that fact? If not, remove that citation.
+2. If no remaining citation supports the sentence, rewrite it so it matches what the sources say, or delete it.
+3. If sources disagree about the same thing, the answer must say so explicitly,
+   giving each version with its source number and date, newest first.
+Do not add facts that are not in the evidence.
+Return ONLY the corrected answer, with citations. No notes about what you changed."""
 
 
 def ask(question):
     hits = retrieve(question)
     evidence = "\n\n".join(
-        f"[{i}] ({c['source']} | {c['title']} | {c['date']})\n{c['text']}"
+        f"[{i}] ({c['source']} | {c['title']} | last updated {c['date']})\n{c['text']}"
         for i, (score, c) in enumerate(hits, 1))
-    answer = chat(SYSTEM, f"Evidence:\n{evidence}\n\nQuestion: {question}")
+
+    # Step 1: generate a draft answer from the evidence
+    draft = chat(ANSWER_PROMPT, f"Evidence:\n{evidence}\n\nQuestion: {question}")
+
+    # Step 2: a second call checks every sentence against its cited sources
+    answer = chat(VERIFY_PROMPT,
+                  f"Evidence:\n{evidence}\n\nQuestion: {question}\n\nDraft answer:\n{draft}")
+
+    if "--draft" in sys.argv:                 # optional: see what the verifier changed
+        print(f"\nDraft (before verification):\n{draft}")
     print(f"\nQ: {question}\n{answer}\nSources:")
     for i, (score, c) in enumerate(hits, 1):
-        print(f"  [{i}] rrf={score:.4f}  {c['source']} | {c['title']} (chunk {c['chunk']})")
+        print(f"  [{i}] rrf={score:.4f}  {c['source']} | {c['title']} (chunk {c['chunk']}, {c['date']})")
         if c.get("url"):                      # show a link for sources that have one
             print(f"       {c['url']}")
 
 
-if len(sys.argv) > 1:
-    ask(" ".join(sys.argv[1:]))
+args = [a for a in sys.argv[1:] if a != "--draft"]
+if args:
+    ask(" ".join(args))
 else:
     while True:
         question = input("\nAsk a question (press Enter to quit): ").strip()
