@@ -1,20 +1,19 @@
+import shutil
 import uuid
 from pathlib import Path
 from qdrant_client import QdrantClient
 from qdrant_client.models import Distance, PointStruct, VectorParams
 from sentence_transformers import SentenceTransformer
-import os
-os.environ["LITELLM_LOCAL_MODEL_COST_MAP"] = "True"  # use LiteLLM's built-in price list, no download
-os.environ["HF_HUB_OFFLINE"] = "1"                   # model is already downloaded, skip online checks
+
 COLLECTION = "project_x"
 
 
 def parse_file(path):
-    """Split a file into its header (title/author/date) and its body text."""
+    """Split a file into its header (title/author/date/url) and its body text."""
     meta, body_lines = {}, []
     for line in path.read_text(encoding="utf-8").splitlines():
         key, sep, value = line.partition(":")
-        if not body_lines and sep and key.strip() in ("title", "author", "date"):
+        if not body_lines and sep and key.strip() in ("title", "author", "date", "url"):
             meta[key.strip()] = value.strip()
         else:
             body_lines.append(line)
@@ -46,6 +45,7 @@ for path in sorted(Path("data").glob("*/*.md")):
             "chunk": i,
             "title": meta.get("title", path.stem),
             "date": meta.get("date", ""),
+            "url": meta.get("url", ""),          # link back to the original (Notion pages)
             "text": chunk,
         })
 print(f"Read {len(records)} chunks")
@@ -54,10 +54,13 @@ print(f"Read {len(records)} chunks")
 embedder = SentenceTransformer("BAAI/bge-small-en-v1.5")
 vectors = embedder.encode([r["text"] for r in records], normalize_embeddings=True)
 
-# 3. Store them in Qdrant (recreate the collection so re-running is clean)
+# 3. Store them in Qdrant, starting from an empty database.
+# Delete the folder BEFORE opening Qdrant: on Windows, Qdrant's own
+# delete_collection silently fails to remove its open database file,
+# so chunks from deleted documents would survive.
+if Path("qdrant_data").exists():
+    shutil.rmtree("qdrant_data")
 client = QdrantClient(path="qdrant_data")
-if client.collection_exists(COLLECTION):
-    client.delete_collection(COLLECTION)
 client.create_collection(COLLECTION, vectors_config=VectorParams(
     size=len(vectors[0]), distance=Distance.COSINE))
 client.upsert(COLLECTION, points=[
