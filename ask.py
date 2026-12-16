@@ -75,6 +75,8 @@ def ask(question):
     print(f"\nQ: {question}\n{answer}\nSources:")
     for i, (score, c) in enumerate(hits, 1):
         print(f"  [{i}] rrf={score:.4f}  {c['source']} | {c['title']} (chunk {c['chunk']})")
+        if c.get("url"):                      # show a link for sources that have one
+            print(f"       {c['url']}")
 
 
 if len(sys.argv) > 1:
