@@ -8,6 +8,7 @@ from qdrant_client.models import FieldCondition, Filter, MatchAny
 from rank_bm25 import BM25Okapi
 from sentence_transformers import SentenceTransformer
 from llm import chat
+from conflicts import describe, find_conflicts
 
 COLLECTION = "project_x"
 
@@ -97,12 +98,26 @@ Do not add facts that are not in the evidence.
 Return ONLY the corrected answer, with citations. No notes about what you changed."""
 
 
+CONFLICT_RULES = """
+KNOWN CONFLICTS (found by comparing the sources in code; these are certain):
+{conflicts}
+For each known conflict: state it once, in the most relevant part of the answer, giving both
+values with their source numbers and dates, and say which source is newer. Never state either
+value somewhere else as if it were the only truth."""
+
+
 def answer_and_verify(question, hits, extra_instructions="", show_draft=False):
     """Draft an answer from numbered evidence, then fact-check it. Returns the final text."""
     evidence = format_evidence(hits)
-    draft = chat(ANSWER_PROMPT + extra_instructions,
+    conflicts = describe(find_conflicts(hits))     # disagreements between sources, found in code
+    rules = CONFLICT_RULES.format(conflicts=conflicts) if conflicts else ""
+    if conflicts:
+        print(f"CONFLICTS\n{conflicts}")
+    draft = chat(ANSWER_PROMPT + extra_instructions + rules,
                  f"Evidence:\n{evidence}\n\nQuestion: {question}")
-    final = chat(VERIFY_PROMPT,
+    final = chat(VERIFY_PROMPT + rules
+                 + ("\nAlso check that every known conflict is stated and no sentence contradicts it."
+                    if conflicts else ""),
                  f"Evidence:\n{evidence}\n\nQuestion: {question}\n\nDraft answer:\n{draft}")
     if show_draft:
         print(f"\nDraft (before verification):\n{draft}")
