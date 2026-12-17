@@ -4,6 +4,7 @@ os.environ["HF_HUB_OFFLINE"] = "1"   # model is already downloaded, skip online 
 import re
 import sys
 from qdrant_client import QdrantClient
+from qdrant_client.models import FieldCondition, Filter, MatchAny
 from rank_bm25 import BM25Okapi
 from sentence_transformers import SentenceTransformer
 from llm import chat
@@ -28,17 +29,21 @@ def chunk_id(c):
     return f"{c['file']}#{c['chunk']}"
 
 
-def dense_search(question, k=10):
-    """Search by meaning (embeddings)."""
+def dense_search(question, k=10, sources=None):
+    """Search by meaning (embeddings). sources=["jira", ...] limits where to look."""
     q_vec = embedder.encode(question, normalize_embeddings=True).tolist()
-    return [h.payload for h in client.query_points(COLLECTION, query=q_vec, limit=k).points]
+    only = (Filter(must=[FieldCondition(key="source", match=MatchAny(any=sources))])
+            if sources else None)
+    hits = client.query_points(COLLECTION, query=q_vec, query_filter=only, limit=k).points
+    return [h.payload for h in hits]
 
 
-def keyword_search(question, k=10):
+def keyword_search(question, k=10, sources=None):
     """Search by exact words (BM25). Chunks with zero matching words are dropped."""
     scores = bm25.get_scores(tokenize(question))
     ranked = sorted(zip(scores, all_chunks), key=lambda x: x[0], reverse=True)
-    return [c for score, c in ranked[:k] if score > 0]
+    hits = [c for score, c in ranked if score > 0 and (not sources or c["source"] in sources)]
+    return hits[:k]
 
 
 def rrf(rankings, k=60):
@@ -52,12 +57,27 @@ def rrf(rankings, k=60):
     return [(scores[cid], chunks[cid]) for cid in best]
 
 
-def retrieve(question, top_n=4):
-    dense = dense_search(question)
-    keyword = keyword_search(question)
-    print("Dense top 4:  ", [chunk_id(c) for c in dense[:4]])
-    print("Keyword top 4:", [chunk_id(c) for c in keyword[:4]])
+def retrieve(question, top_n=4, sources=None, verbose=True):
+    dense = dense_search(question, sources=sources)
+    keyword = keyword_search(question, sources=sources)
+    if verbose:
+        print("Dense top 4:  ", [chunk_id(c) for c in dense[:4]])
+        print("Keyword top 4:", [chunk_id(c) for c in keyword[:4]])
     return rrf([dense, keyword])[:top_n]
+
+
+def format_evidence(hits):
+    return "\n\n".join(
+        f"[{i}] ({c['source']} | {c['title']} | last updated {c['date']})\n{c['text']}"
+        for i, (score, c) in enumerate(hits, 1))
+
+
+def print_sources(hits):
+    print("Sources:")
+    for i, (score, c) in enumerate(hits, 1):
+        print(f"  [{i}] {c['source']} | {c['title']} (chunk {c['chunk']}, {c['date']})")
+        if c.get("url"):                      # show a link for sources that have one
+            print(f"       {c['url']}")
 
 
 ANSWER_PROMPT = """Answer using ONLY the numbered evidence.
@@ -77,35 +97,35 @@ Do not add facts that are not in the evidence.
 Return ONLY the corrected answer, with citations. No notes about what you changed."""
 
 
-def ask(question):
-    hits = retrieve(question)
-    evidence = "\n\n".join(
-        f"[{i}] ({c['source']} | {c['title']} | last updated {c['date']})\n{c['text']}"
-        for i, (score, c) in enumerate(hits, 1))
-
-    # Step 1: generate a draft answer from the evidence
-    draft = chat(ANSWER_PROMPT, f"Evidence:\n{evidence}\n\nQuestion: {question}")
-
-    # Step 2: a second call checks every sentence against its cited sources
-    answer = chat(VERIFY_PROMPT,
-                  f"Evidence:\n{evidence}\n\nQuestion: {question}\n\nDraft answer:\n{draft}")
-
-    if "--draft" in sys.argv:                 # optional: see what the verifier changed
+def answer_and_verify(question, hits, extra_instructions="", show_draft=False):
+    """Draft an answer from numbered evidence, then fact-check it. Returns the final text."""
+    evidence = format_evidence(hits)
+    draft = chat(ANSWER_PROMPT + extra_instructions,
+                 f"Evidence:\n{evidence}\n\nQuestion: {question}")
+    final = chat(VERIFY_PROMPT,
+                 f"Evidence:\n{evidence}\n\nQuestion: {question}\n\nDraft answer:\n{draft}")
+    if show_draft:
         print(f"\nDraft (before verification):\n{draft}")
-    print(f"\nQ: {question}\n{answer}\nSources:")
-    for i, (score, c) in enumerate(hits, 1):
-        print(f"  [{i}] rrf={score:.4f}  {c['source']} | {c['title']} (chunk {c['chunk']}, {c['date']})")
-        if c.get("url"):                      # show a link for sources that have one
-            print(f"       {c['url']}")
+    return final
 
 
-args = [a for a in sys.argv[1:] if a != "--draft"]
-if args:
-    ask(" ".join(args))
-else:
-    while True:
-        question = input("\nAsk a question (press Enter to quit): ").strip()
-        if not question:
-            break
-        ask(question)
-client.close()
+def ask(question, show_draft=False):
+    hits = retrieve(question)
+    answer = answer_and_verify(question, hits, show_draft=show_draft)
+    print(f"\nQ: {question}\n{answer}")
+    print_sources(hits)
+    return answer, hits
+
+
+if __name__ == "__main__":                    # only when run as: python ask.py ...
+    show = "--draft" in sys.argv
+    args = [a for a in sys.argv[1:] if a != "--draft"]
+    if args:
+        ask(" ".join(args), show)
+    else:
+        while True:
+            question = input("\nAsk a question (press Enter to quit): ").strip()
+            if not question:
+                break
+            ask(question, show)
+    client.close()
