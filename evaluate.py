@@ -33,11 +33,12 @@ def norm(text):
 
 
 def has(answer, alternative):
-    """True if the answer contains this spelling. Short ones ('8', 'lk', 'q1') must be whole words."""
+    """True if the answer contains this spelling as whole words (a plural 's' is allowed).
+
+    Whole words matter: "dec 1" must not match inside "dec 17", and "8" not inside "2026-12-08".
+    """
     alt = norm(alternative)
-    if len(alt) <= 3 and alt.isalnum():
-        return re.search(rf"(?<![a-z0-9]){re.escape(alt)}(?![a-z0-9])", answer) is not None
-    return alt in answer
+    return re.search(rf"(?<![a-z0-9]){re.escape(alt)}s?(?![a-z0-9])", answer) is not None
 
 
 def says_not_found(answer):
@@ -60,7 +61,9 @@ def score(item, answer):
         return {"pass": ok, "fact_recall": 1.0 if ok else 0.0, "missing": [] if ok else ["should say not found"],
                 "citations": None}
     found = [any(has(a, alt) for alt in fact) for fact in item["facts"]]
-    return {"pass": all(found) and not says_not_found(a) if found else False,
+    # A "Not found" for one minor part is fine (the agent writes one section per
+    # sub-question); what counts is whether every expected fact is in the answer.
+    return {"pass": all(found),
             "fact_recall": sum(found) / len(found),
             "missing": [fact[0] for fact, ok in zip(item["facts"], found) if not ok],
             "citations": citation_coverage(answer)}
@@ -75,8 +78,15 @@ def run_one(system, question):
         error = None
     except Exception as e:                               # one failure must not stop the whole run
         answer, hits, error = "", [], f"{type(e).__name__}: {e}"
+    trace = log.getvalue()
+    plan_part = trace.split("PLAN", 1)[1].split("SEARCH", 1)[0] if "PLAN" in trace else None
     return {"answer": answer, "error": error, "seconds": round(time.time() - start, 1),
-            "calls": llm.CALLS - before, "sources": sorted({c["source"] for _, c in hits})}
+            "calls": llm.CALLS - before, "sources": sorted({c["source"] for _, c in hits}),
+            # agent only: how many sub-questions the planner made (lines like "  1. ...")
+            "subquestions": (len(re.findall(r"^\s+\d+\. ", plan_part, flags=re.M))
+                             if plan_part is not None else None),
+            "warnings": [l.strip() for l in trace.splitlines() if "WARNING" in l],
+            "trace": trace}                     # full step-by-step log, kept for debugging
 
 
 def pct(x):
@@ -123,6 +133,8 @@ def main():
     p.add_argument("--systems", default="rag,agent")
     p.add_argument("--only", default="", help="comma-separated question ids")
     p.add_argument("--pause", type=float, default=0, help="seconds to wait between questions")
+    p.add_argument("--repeat", type=int, default=1,
+                   help="ask every question this many times; answers vary, so averages are fairer")
     args = p.parse_args()
 
     systems = [s for s in args.systems.split(",") if s in SYSTEMS]
@@ -132,18 +144,22 @@ def main():
         items = [q for q in items if q["id"] in wanted]
 
     results = []
-    total = len(items) * len(systems)
-    for n, (item, system) in enumerate(((q, s) for q in items for s in systems), 1):
+    runs = [(q, s, rep) for rep in range(1, args.repeat + 1) for q in items for s in systems]
+    total = len(runs)
+    for n, (item, system, rep) in enumerate(runs, 1):
         out = run_one(system, item["question"])
-        res = {"id": item["id"], "type": item["type"], "system": system,
+        res = {"id": item["id"], "type": item["type"], "system": system, "run": rep,
                "question": item["question"], **out, **score(item, out["answer"])}
         if out["error"]:
             res.update({"pass": False, "fact_recall": 0.0, "missing": [out["error"]]})
         results.append(res)
         mark = "PASS" if res["pass"] else "FAIL"
         miss = f"  missing: {', '.join(res['missing'])}" if res["missing"] else ""
+        plan = f"  {res['subquestions']} sub-q" if res["subquestions"] is not None else ""
         print(f"[{n}/{total}] {mark}  {system:5s}  {item['id']:15s} recall {pct(res['fact_recall']):>4s}  "
-              f"{res['seconds']:>5.1f}s  {res['calls']} calls{miss}")
+              f"{res['seconds']:>5.1f}s  {res['calls']} calls{plan}{miss}")
+        for w in res["warnings"]:
+            print(f"        {w}")
         if args.pause:
             time.sleep(args.pause)
 

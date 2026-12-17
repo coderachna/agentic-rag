@@ -1,60 +1,272 @@
 {
   "_how_to_read": "Each question lists 'facts': every fact is a list of acceptable spellings, and the answer must contain at least one of them. 'answerable': false means the right answer is 'Not found in the sources'. If you change data in Notion or Jira, update the facts here too.",
   "questions": [
-    {"id": "goal", "type": "lookup",
-     "question": "What is the goal of Project X?",
-     "facts": [["bangladesh"], ["sri lanka"], ["50,000", "50000", "50k"]]},
-    {"id": "owner_lankapay", "type": "lookup",
-     "question": "Who owns the LankaPay payment rail integration task?",
-     "facts": [["kabir"]]},
-    {"id": "task_count", "type": "lookup",
-     "question": "How many tasks are planned in the Q4 task list?",
-     "facts": [["8", "eight"]]},
-    {"id": "team", "type": "lookup",
-     "question": "Who is on the Project X team?",
-     "facts": [["priya"], ["aman"], ["kabir"], ["rachna"]]},
-    {"id": "rails", "type": "lookup",
-     "question": "Which payment rails are in scope this quarter?",
-     "facts": [["bkash"], ["lankapay"]]},
-    {"id": "marketing", "type": "lookup",
-     "question": "Is the marketing launch in scope this quarter?",
-     "facts": [["q1", "out of scope", "not in scope"]]},
-    {"id": "sinhala_due", "type": "lookup",
-     "question": "When is the Sinhala onboarding screens task due?",
-     "facts": [["2026-11-28", "november 28", "nov 28", "28 november", "28 nov", "11/28"]]},
-    {"id": "done_tasks", "type": "list",
-     "question": "Which tasks are done?",
-     "facts": [["bengali"], ["beta test plan"]]},
-    {"id": "not_started", "type": "list",
-     "question": "Which tasks have not started yet?",
-     "facts": [["compliance review"], ["lk", "sri lanka"]]},
-    {"id": "deadlines", "type": "history",
-     "question": "Which deadlines changed?",
-     "facts": [["kan-5", "identity verification"],
-               ["2026-12-08", "december 8", "dec 8", "8 december", "8 dec"],
-               ["kan-6", "beta"],
-               ["2026-12-17", "december 17", "dec 17", "17 december", "17 dec"]]},
-    {"id": "beta_why", "type": "history",
-     "question": "Why was the public beta release moved?",
-     "facts": [["identity verification"], ["slipped", "a week", "one week"]]},
-    {"id": "blocker_reason", "type": "lookup",
-     "question": "What is blocking identity verification for Sri Lanka?",
-     "facts": [["sandbox credentials"]]},
-    {"id": "bkash_status", "type": "lookup",
-     "question": "What is the status of the bKash integration, and is there any problem?",
-     "facts": [["in progress"], ["webhook"]]},
-    {"id": "conflict", "type": "conflict",
-     "question": "What is the status of identity verification for Sri Lanka?",
-     "facts": [["blocked"], ["in progress"]]},
-    {"id": "summary", "type": "summary",
-     "question": "Summarize Project X",
-     "facts": [["bangladesh"], ["lankapay"], ["bengali"], ["identity verification"],
-               ["2026-12-17", "december 17", "dec 17", "17 december", "17 dec"], ["priya"]]},
-    {"id": "budget", "type": "unanswerable",
-     "question": "What is the budget of Project X?",
-     "answerable": false},
-    {"id": "ceo", "type": "unanswerable",
-     "question": "Who is the CEO of the company?",
-     "answerable": false}
+    {
+      "id": "goal",
+      "type": "lookup",
+      "question": "What is the goal of Project X?",
+      "facts": [
+        [
+          "bangladesh"
+        ],
+        [
+          "sri lanka"
+        ],
+        [
+          "50,000",
+          "50000",
+          "50k"
+        ]
+      ]
+    },
+    {
+      "id": "owner_lankapay",
+      "type": "lookup",
+      "question": "Who owns the LankaPay payment rail integration task?",
+      "facts": [
+        [
+          "kabir"
+        ]
+      ]
+    },
+    {
+      "id": "task_count",
+      "type": "lookup",
+      "question": "How many tasks are planned in the Q4 task list?",
+      "facts": [
+        [
+          "8",
+          "eight"
+        ]
+      ]
+    },
+    {
+      "id": "team",
+      "type": "lookup",
+      "question": "Who is on the Project X team?",
+      "facts": [
+        [
+          "priya"
+        ],
+        [
+          "aman"
+        ],
+        [
+          "kabir"
+        ],
+        [
+          "rachna"
+        ]
+      ]
+    },
+    {
+      "id": "rails",
+      "type": "lookup",
+      "question": "Which payment rails are in scope this quarter?",
+      "facts": [
+        [
+          "bkash"
+        ],
+        [
+          "lankapay"
+        ]
+      ]
+    },
+    {
+      "id": "marketing",
+      "type": "lookup",
+      "question": "Is the marketing launch in scope this quarter?",
+      "facts": [
+        [
+          "q1",
+          "out of scope",
+          "not in scope"
+        ]
+      ]
+    },
+    {
+      "id": "sinhala_due",
+      "type": "lookup",
+      "question": "When is the Sinhala onboarding screens task due?",
+      "facts": [
+        [
+          "2026-11-28",
+          "november 28",
+          "nov 28",
+          "28 november",
+          "28 nov",
+          "11/28"
+        ]
+      ]
+    },
+    {
+      "id": "done_tasks",
+      "type": "list",
+      "question": "Which tasks are done?",
+      "facts": [
+        [
+          "bengali"
+        ],
+        [
+          "beta test plan"
+        ]
+      ]
+    },
+    {
+      "id": "not_started",
+      "type": "list",
+      "question": "Which tasks have not started yet?",
+      "facts": [
+        [
+          "compliance review"
+        ],
+        [
+          "lk",
+          "sri lanka"
+        ]
+      ]
+    },
+    {
+      "id": "deadlines",
+      "type": "history",
+      "question": "Which deadlines changed?",
+      "facts": [
+        [
+          "kan-5",
+          "identity verification"
+        ],
+        [
+          "2026-12-08",
+          "december 8",
+          "dec 8",
+          "8 december",
+          "8 dec"
+        ],
+        [
+          "kan-6",
+          "beta"
+        ],
+        [
+          "2026-12-17",
+          "december 17",
+          "dec 17",
+          "17 december",
+          "17 dec"
+        ]
+      ]
+    },
+    {
+      "id": "beta_why",
+      "type": "history",
+      "question": "Why was the public beta release moved?",
+      "facts": [
+        [
+          "identity verification"
+        ],
+        [
+          "slipped",
+          "a week",
+          "one week"
+        ]
+      ]
+    },
+    {
+      "id": "blocker_reason",
+      "type": "lookup",
+      "question": "What is blocking identity verification for Sri Lanka?",
+      "facts": [
+        [
+          "sandbox credentials"
+        ]
+      ]
+    },
+    {
+      "id": "bkash_status",
+      "type": "lookup",
+      "question": "What is the status of the bKash integration, and is there any problem?",
+      "facts": [
+        [
+          "in progress"
+        ],
+        [
+          "webhook"
+        ]
+      ]
+    },
+    {
+      "id": "conflict",
+      "type": "conflict",
+      "question": "What is the status of identity verification for Sri Lanka?",
+      "facts": [
+        [
+          "blocked"
+        ],
+        [
+          "in progress"
+        ]
+      ]
+    },
+    {
+      "id": "conflict_due",
+      "type": "conflict",
+      "question": "When is identity verification for Sri Lanka due?",
+      "facts": [
+        [
+          "2026-12-08",
+          "december 8",
+          "dec 8",
+          "8 december",
+          "8 dec"
+        ],
+        [
+          "2026-12-01",
+          "december 1",
+          "dec 1",
+          "1 december",
+          "1 dec"
+        ]
+      ]
+    },
+    {
+      "id": "summary",
+      "type": "summary",
+      "question": "Summarize Project X",
+      "facts": [
+        [
+          "bangladesh"
+        ],
+        [
+          "lankapay"
+        ],
+        [
+          "bengali"
+        ],
+        [
+          "identity verification"
+        ],
+        [
+          "2026-12-17",
+          "december 17",
+          "dec 17",
+          "17 december",
+          "17 dec"
+        ],
+        [
+          "priya"
+        ]
+      ]
+    },
+    {
+      "id": "budget",
+      "type": "unanswerable",
+      "question": "What is the budget of Project X?",
+      "answerable": false
+    },
+    {
+      "id": "ceo",
+      "type": "unanswerable",
+      "question": "Who is the CEO of the company?",
+      "answerable": false
+    }
   ]
 }
