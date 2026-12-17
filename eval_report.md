@@ -1,11 +1,11 @@
-# Evaluation report (2026-12-17 18:19)
+# Evaluation report (2026-12-17 18:48)
 
 ## Summary
 
 | System | Pass | Fact recall | Citations | Avg seconds | Avg calls |
 |---|---|---|---|---|---|
-| rag | 13/17 | 87% | 93% | 7.7 | 2.1 |
-| agent | 17/17 | 100% | 99% | 19.9 | 4.8 |
+| rag | 14/18 | 88% | 92% | 8.1 | 2.1 |
+| agent | 18/18 | 100% | 96% | 33.7 | 5.7 |
 
 ## By question type
 
@@ -14,7 +14,7 @@
 | lookup | 85% | 100% |
 | list | 100% | 100% |
 | history | 100% | 100% |
-| conflict | 50% | 100% |
+| conflict | 75% | 100% |
 | summary | 67% | 100% |
 | unanswerable | 100% | 100% |
 
@@ -50,6 +50,8 @@
 | bkash_status | agent | yes | 100% |  |
 | conflict | rag | no | 50% | in progress |
 | conflict | agent | yes | 100% |  |
+| conflict_due | rag | yes | 100% |  |
+| conflict_due | agent | yes | 100% |  |
 | summary | rag | no | 67% | lankapay, priya |
 | summary | agent | yes | 100% |  |
 | budget | rag | yes | 100% |  |
